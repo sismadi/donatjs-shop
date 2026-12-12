@@ -63,10 +63,10 @@ Untuk produksi, ubah dulu email admin di `skema.sql` (atau buat admin lewat SQL)
 | Alamat | Akses | Isi |
 |---|---|---|
 | `?toko/lihat/<slug>` | Tamu | Katalog produk toko terpilih (kartu dengan gambar), tombol Tambah ke keranjang |
-| `?toko/katalog/1` | Tamu | Daftar toko aktif |
+| `?toko/katalog/1` | Tamu | Katalog produk semua toko, dikelompokkan per toko, dengan pencarian (juga tampil di bawah beranda) |
 | `?keranjang/lihat/1` | Tamu | Katalog dengan drawer keranjang terbuka |
 
-Keranjang adalah drawer kanan (localStorage). Login baru diminta saat Checkout. Perpindahan halaman memakai `history.pushState` dan `navigate()` kit, tanpa reload.
+Keranjang adalah drawer kanan (localStorage). Login baru diminta saat Checkout (server menolak checkout tanpa login dan tanpa alamat minimal 10 karakter; setelah login pembeli kembali ke `?keranjang/lihat/1`). Perpindahan halaman memakai `history.pushState` dan `navigate()` kit, tanpa reload.
 
 **Gambar produk**: kolom `produk.foto` + tabel `foto_produk` (maks. 100 KB, JPEG/PNG/WebP), aksi server `foto_produk` (owner toko/admin), dilayani di `/api/foto/<kode>`. Owner mengunggah lewat tombol "Unggah gambar" di kartu produk pada halaman tokonya (memakai `ui.pilihFoto` kit). Database lama: jalankan `migrasi-foto-produk.sql` sekali sebelum deploy.
 

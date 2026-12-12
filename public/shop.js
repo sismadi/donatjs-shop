@@ -1,6 +1,6 @@
 /* shop.js: etalase publik Donat Shop (SPA; kit DonatJS tidak diubah).
    Rute terbuka untuk tamu:
-     ?toko/katalog/1        daftar toko aktif
+     ?toko/katalog/1        katalog produk semua toko (juga di bawah beranda)
      ?toko/lihat/<slug>     katalog produk satu toko (kartu dengan gambar)
      ?keranjang/lihat/1     katalog + drawer keranjang terbuka
    Keranjang = drawer kanan, disimpan di localStorage; login baru diminta saat Checkout.
@@ -52,6 +52,7 @@
         '.sh-harga{font-weight:700;color:#164391}.sh-stok{font-size:.8rem;color:#6b7280}' +
         '.sh-btn{display:inline-block;border:0;border-radius:8px;padding:9px 14px;background:#164391;color:#fff;cursor:pointer;font:inherit;text-decoration:none;text-align:center}' +
         '.sh-btn:disabled{background:#9aa3af;cursor:not-allowed}.sh-btn.abu{background:#eef0f3;color:#1f2937}.sh-btn.kecil{padding:5px 10px;font-size:.85rem}' +
+        '.sh-toko{margin-bottom:22px}.sh-toko h2,.sh h2{margin:0 0 2px}#sh-cari{width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #cfd4da;border-radius:8px;font:inherit;margin-bottom:14px}' +
         '.sh-bar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}' +
         '#sh-fab{position:fixed;right:16px;bottom:16px;z-index:50;box-shadow:0 4px 14px rgba(0,0,0,.25)}' +
         '#sh-tirai{position:fixed;inset:0;background:rgba(15,23,42,.45);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s;z-index:101}' +
@@ -129,7 +130,7 @@
                 b.onclick = function() { drawer.pesan = ''; keranjang.ubah(Number(b.getAttribute('data-k')), Number(b.getAttribute('data-q'))); };
             });
             var l = e.querySelector('#sh-login');
-            if (l) { l.onclick = function() { sessionStorage.setItem(KEMBALI, rute() || 'toko/katalog/1'); drawer.tutup(); navigate('auth/login/1'); }; }
+            if (l) { l.onclick = function() { sessionStorage.setItem(KEMBALI, 'keranjang/lihat/1'); drawer.tutup(); navigate('auth/login/1'); }; }
             var c = e.querySelector('#sh-co');
             if (c) {
                 c.onclick = function() {
@@ -141,10 +142,10 @@
                         drawer.alamat = '';
                         drawer.pesan = '<div class="shd-ok"><strong>Pesanan dibuat.</strong> Nomor: ' + esc((j.nomor || []).join(', ')) + '. Penjual akan memprosesnya. <a href="' + url('m_pesanan/m_pesanan/1') + '" data-kit="m_pesanan/m_pesanan/1">Lihat pesanan</a></div>';
                         keranjang.kosong();
-                        if (/^toko\/lihat\//.test(rute())) { lihatToko(rute().split('/')[2].toLowerCase(), true); }   // stok di katalog ikut segar
+                        if (/^toko\/lihat\//.test(rute())) { lihatToko(rute().split('/')[2].toLowerCase(), true); } else { segarDaftar(); }   // stok di katalog ikut segar
                     }).catch(function(er) {
                         info(er.message); c.disabled = false; c.textContent = 'Checkout';
-                        if (er.kode === 401) { sessionStorage.setItem(KEMBALI, rute() || 'toko/katalog/1'); }
+                        if (er.kode === 401) { sessionStorage.setItem(KEMBALI, 'keranjang/lihat/1'); }
                     });
                 };
             }
@@ -160,15 +161,45 @@
     };
     var sudahTampil = function() { var c = document.getElementById('content'); return !!(c && c.querySelector('[data-shop]')); };
 
-    var katalog = function() {
-        var toko = ((window.dataset && dataset.toko && dataset.toko.data) || []).filter(function(t) { return t.status === 'Aktif'; });
-        var h = '<h1>Toko</h1><p class="sub">Pilih toko untuk melihat produknya.</p>';
-        h += toko.length ? '<div class="sh-grid">' + toko.map(function(t) {
-            return '<div class="sh-kartu"><div class="sh-kosong" aria-hidden="true">' + esc(String(t.nama).charAt(0).toUpperCase()) + '</div><div class="sh-isi"><h3>' + esc(t.nama) + '</h3><p>' + esc(t.deskripsi) + '</p><span class="sh-stok">' + esc(t.kota) + '</span>' +
-                '<a class="sh-btn" data-sh href="' + url('toko/lihat/' + encodeURIComponent(t.slug)) + '">Lihat produk</a></div></div>';
-        }).join('') + '</div>' : '<p>Belum ada toko yang ditampilkan.</p>';
-        isi(h, 'Toko');
+    // ---------- katalog produk per toko (tanpa login; dibaca dari dataset tamu: toko dan produk Aktif) ----------
+    var peta = {};                                      // id produk -> { p: produk, t: toko }, diisi saat render; dipakai tombol Tambah
+    var kartuProduk = function(p, t, pemilik) {
+        peta[p.id] = { p: p, t: t };
+        return '<div class="sh-kartu">' + gbr(p) + '<div class="sh-isi"><h3>' + esc(p.nama) + '</h3><p>' + esc(p.deskripsi) + '</p>' +
+            '<span class="sh-harga">' + rp(p.harga) + '</span><span class="sh-stok">' + (p.stok > 0 ? 'Stok ' + p.stok : 'Stok habis') + '</span>' +
+            '<button type="button" class="sh-btn" data-tambah="' + p.id + '"' + (p.stok > 0 ? '' : ' disabled') + '>' + (p.stok > 0 ? 'Tambah ke keranjang' : 'Habis') + '</button>' +
+            (pemilik ? '<button type="button" class="sh-btn abu kecil" data-foto="' + p.id + '">' + (p.foto ? 'Ganti gambar' : 'Unggah gambar') + '</button>' : '') + '</div></div>';
     };
+    var daftarToko = function(cari) {
+        var D = window.dataset || {}, q = String(cari || '').trim().toLowerCase();
+        var toko = ((D.toko && D.toko.data) || []).filter(function(t) { return t.status === 'Aktif'; });
+        var prod = ((D.produk && D.produk.data) || []).filter(function(x) { return x.status === 'Aktif'; });
+        var h = '', ada = 0;
+        toko.forEach(function(t) {
+            var ps = prod.filter(function(x) { return String(x.toko_id) === String(t.id) && (!q || (x.nama + ' ' + (x.deskripsi || '')).toLowerCase().indexOf(q) >= 0); });
+            if (!ps.length) { return; }
+            ada++;
+            h += '<section class="sh-toko"><div class="sh-bar"><div><h2>' + esc(t.nama) + '</h2><p class="sub">' + esc(t.deskripsi) + (t.kota ? ' &middot; ' + esc(t.kota) : '') + '</p></div>' +
+                '<a class="sh-btn abu kecil" data-sh href="' + url('toko/lihat/' + encodeURIComponent(t.slug)) + '">Lihat toko</a></div>' +
+                '<div class="sh-grid">' + ps.map(function(x) { return kartuProduk(x, t, false); }).join('') + '</div></section>';
+        });
+        return ada ? h : '<p>' + (q ? 'Tidak ada produk yang cocok.' : 'Belum ada produk yang ditampilkan.') + '</p>';
+    };
+    var katalogHtml = function(judul) {
+        return '<' + judul + '>Katalog Produk</' + judul + '><p class="sub">Produk dari semua toko. Masuk hanya diperlukan saat checkout.</p>' +
+            '<input id="sh-cari" type="search" placeholder="Cari produk..." aria-label="Cari produk"><div id="sh-daftar">' + daftarToko('') + '</div>';
+    };
+    var pasangCari = function() {
+        var i = document.getElementById('sh-cari');
+        if (i) { i.oninput = function() { document.getElementById('sh-daftar').innerHTML = daftarToko(i.value); }; }
+    };
+    var segarDaftar = function() {                      // stok ikut segar setelah checkout
+        var dl = document.getElementById('sh-daftar'), i = document.getElementById('sh-cari');
+        if (dl) { dl.innerHTML = daftarToko(i ? i.value : ''); }
+    };
+
+    // ---------- halaman ----------
+    var katalog = function() { isi(katalogHtml('h1'), 'Katalog Produk'); pasangCari(); };
 
     var lihatToko = function(slug, senyap) {
         if (!senyap || !sudahTampil()) { isi('<p>Memuat toko...</p>'); }
@@ -176,20 +207,9 @@
             var t = j.data, ps = j.produk || [], a = akun();
             var pemilik = !!(a && (a.peran === 'admin' || a.id === t.pengguna_id));
             var h = '<div class="sh-bar"><div><h1>' + esc(t.nama) + '</h1><p class="sub">' + esc(t.deskripsi) + (t.kota ? ' &middot; ' + esc(t.kota) : '') + '</p></div>' +
-                '<a class="sh-btn abu" data-sh href="' + url('toko/katalog/1') + '">Semua toko</a></div>';
-            h += ps.length ? '<div class="sh-grid">' + ps.map(function(p) {
-                return '<div class="sh-kartu">' + gbr(p) + '<div class="sh-isi"><h3>' + esc(p.nama) + '</h3><p>' + esc(p.deskripsi) + '</p>' +
-                    '<span class="sh-harga">' + rp(p.harga) + '</span><span class="sh-stok">' + (p.stok > 0 ? 'Stok ' + p.stok : 'Stok habis') + '</span>' +
-                    '<button type="button" class="sh-btn" data-tambah="' + p.id + '"' + (p.stok > 0 ? '' : ' disabled') + '>' + (p.stok > 0 ? 'Tambah ke keranjang' : 'Habis') + '</button>' +
-                    (pemilik ? '<button type="button" class="sh-btn abu kecil" data-foto="' + p.id + '">' + (p.foto ? 'Ganti gambar' : 'Unggah gambar') + '</button>' : '') + '</div></div>';
-            }).join('') + '</div>' : '<p>Toko ini belum punya produk aktif.</p>';
+                '<a class="sh-btn abu" data-sh href="' + url('toko/katalog/1') + '">Semua produk</a></div>';
+            h += ps.length ? '<div class="sh-grid">' + ps.map(function(p) { return kartuProduk(p, t, pemilik); }).join('') + '</div>' : '<p>Toko ini belum punya produk aktif.</p>';
             isi(h, t.nama);
-            document.querySelectorAll('[data-tambah]').forEach(function(b) {
-                b.onclick = function() {
-                    var p = ps.filter(function(x) { return String(x.id) === b.getAttribute('data-tambah'); })[0];
-                    keranjang.tambah(p, t); drawer.buka();
-                };
-            });
             document.querySelectorAll('[data-foto]').forEach(function(b) {
                 b.onclick = function() {
                     if (!(window.ui && ui.pilihFoto)) { info('Pemilih gambar belum tersedia'); return; }
@@ -199,7 +219,7 @@
                 };
             });
         }).catch(function(e) {
-            isi('<h1>Toko tidak tersedia</h1><p class="sub">' + esc(e.message) + '</p><a class="sh-btn" data-sh href="' + url('toko/katalog/1') + '">Lihat semua toko</a>', 'Toko tidak tersedia');
+            isi('<h1>Toko tidak tersedia</h1><p class="sub">' + esc(e.message) + '</p><a class="sh-btn" data-sh href="' + url('toko/katalog/1') + '">Lihat semua produk</a>', 'Toko tidak tersedia');
         });
     };
 
@@ -216,6 +236,25 @@
     document.addEventListener('DOMContentLoaded', function() {
         var s = document.createElement('style'); s.textContent = gaya; document.head.appendChild(s);
         drawer.pasang();
+
+        // tombol Tambah ke keranjang (katalog, beranda, halaman toko): satu penangan untuk semuanya
+        document.addEventListener('click', function(ev) {
+            var b = ev.target.closest && ev.target.closest('[data-tambah]');
+            var e = b && peta[b.getAttribute('data-tambah')];
+            if (e) { keranjang.tambah(e.p, e.t); drawer.buka(); }
+        });
+
+        // beranda kit: katalog produk semua toko ditambahkan di bawah landing (terlihat tamu)
+        if (window.beranda && beranda.controller && beranda.controller.beranda) {
+            var landing = beranda.controller.beranda;
+            beranda.controller.beranda = function() {
+                landing.apply(this, arguments);
+                var c = document.getElementById('content');
+                if (!c) { return; }
+                var w = document.createElement('div'); w.className = 'sh'; w.id = 'sh-beranda';
+                w.innerHTML = katalogHtml('h2'); c.appendChild(w); pasangCari();
+            };
+        }
 
         // kembali ke tempat belanja setelah login, tanpa memuat ulang lagi
         var kembali = sessionStorage.getItem(KEMBALI);
