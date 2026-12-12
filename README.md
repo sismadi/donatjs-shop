@@ -59,6 +59,11 @@ curl -X POST https://shop.donat.id/api/setup -H 'Content-Type: application/json'
 ```
 Untuk produksi, ubah dulu email admin di `skema.sql` (atau buat admin lewat SQL) sebelum memanggil `/api/setup`.
 
-## Belum ada (butuh `public/shop.js`)
-Etalase tamu (katalog, halaman `?toko/lihat/<slug>`), keranjang, checkout, tombol ubah status, form Buka Toko. Fungsi `window.shopApi` di `api.js` sudah siap dipanggil. Halaman *Sandi Akun* milik `lms.js` tidak ikut; admin menyetel sandi lewat `shopApi.sandi` atau `mod: password`.
-Pembayaran masih manual (penjual menandai Dibayar); belum ada payment gateway.
+## Etalase publik (`public/shop.js`)
+| Alamat | Akses | Isi |
+|---|---|---|
+| `?toko/lihat/<slug>` | Tamu | Katalog produk toko terpilih, tombol Tambah ke keranjang |
+| `?toko/katalog/1` | Tamu | Daftar toko aktif |
+| `?keranjang/lihat/1` | Tamu | Keranjang (disimpan di localStorage); login baru diminta saat Checkout, lalu kembali ke keranjang |
+
+Checkout memanggil `shopApi.checkout`; harga, stok, dan total dihitung ulang di server. Tombol ubah status dan form Buka Toko belum ada. Pembayaran masih manual (penjual menandai Dibayar).

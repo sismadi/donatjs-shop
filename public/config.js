@@ -1,5 +1,5 @@
 /* Konfigurasi Donat Shop (data saja). Dibaca kit DonatJS.
-   Peran: admin, penjual, pembeli. Halaman etalase (katalog, keranjang, ?toko/lihat/<slug>) belum ada: perlu shop.js. */
+   Peran: admin, penjual, pembeli. Etalase publik (?toko/lihat/<slug>, keranjang) ada di shop.js. */
 var appInfo = {
   "nama": "Donat Shop",
   "organisasi": "Donat Shop",
@@ -13,7 +13,7 @@ var appInfo = {
 
 var appAkses = {
   "tb": "pengguna", "email": "email", "peran": "peran", "bawaan": "pembeli", "admin": "admin",
-  "bebas": ["beranda/beranda"],
+  "bebas": ["beranda/beranda", "toko/lihat", "toko/katalog", "keranjang/lihat"],
   "aturan": {
     "admin": {"menu": "*"},
     "penjual": {"menu": ["beranda", "dashboard", "profil", "m_toko-m_toko", "m_produk-m_produk", "m_pesanan-m_pesanan", "m_staf-m_staf", "pesan"],
