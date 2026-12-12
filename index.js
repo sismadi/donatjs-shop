@@ -195,7 +195,11 @@ async function tulis(db, u, tb, mod, id, data) {
 
   if (mod === 'delete') {
     await run(db, `DELETE FROM ${tb} WHERE id = ?`, lama.id);
-    if (tb === 'toko') for (const t of ['produk', 'staf']) await run(db, `DELETE FROM ${t} WHERE toko_id = ?`, lama.id);
+    if (tb === 'produk') await run(db, 'DELETE FROM foto_produk WHERE produk_id = ?', lama.id);
+    if (tb === 'toko') {
+      await run(db, 'DELETE FROM foto_produk WHERE produk_id IN (SELECT id FROM produk WHERE toko_id = ?)', lama.id);
+      for (const t of ['produk', 'staf']) await run(db, `DELETE FROM ${t} WHERE toko_id = ?`, lama.id);
+    }
     if (tb === 'pengguna') { for (const t of ['akun', 'sesi', 'foto_profil', 'staf']) await run(db, `DELETE FROM ${t} WHERE pengguna_id = ?`, lama.id); }
     return { id: lama.id };
   }
@@ -311,7 +315,28 @@ const AKSI = {
   async toko_publik(db, u, d) {
     const t = await one(db, "SELECT id, nama, slug, deskripsi, kota, pengguna_id FROM toko WHERE slug = ? AND status = 'Aktif'", String(d.slug || ''));
     wajib(t, 'Toko tidak tersedia', 404);
-    return { data: t, produk: await all(db, "SELECT id, nama, harga, stok, deskripsi FROM produk WHERE toko_id = ? AND status = 'Aktif' ORDER BY id", t.id) };
+    return { data: t, produk: await all(db, "SELECT id, nama, harga, stok, deskripsi, foto FROM produk WHERE toko_id = ? AND status = 'Aktif' ORDER BY id", t.id) };
+  },
+  async foto_produk(db, u, d) {                                               // gambar produk: owner toko atau admin; kosong = hapus
+    wajib(u, 'Silakan masuk', 401);
+    const p = await one(db, 'SELECT p.id, t.pengguna_id AS pemilik FROM produk p JOIN toko t ON t.id = p.toko_id WHERE p.id = ?', Number(d.id));
+    wajib(p, 'Produk tidak ditemukan', 404);
+    wajib(u.peran === 'admin' || p.pemilik === u.id, 'Bukan produk Anda');
+    if (d.gambar === '') {
+      await db.batch([db.prepare('DELETE FROM foto_produk WHERE produk_id = ?').bind(p.id), db.prepare("UPDATE produk SET foto = '' WHERE id = ?").bind(p.id)]);
+      return { foto: '' };
+    }
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(typeof d.gambar === 'string' ? d.gambar : '');
+    wajib(m, 'Gambar harus berformat JPEG, PNG, atau WebP', 400);
+    let bin; try { bin = atob(m[2]); } catch { throw new Tolak('Data gambar tidak sah', 400); }
+    wajib(bin.length <= FOTO_MAKS, `Gambar terlalu besar, maksimum ${FOTO_MAKS / 1024} KB`, 413);
+    wajib(FOTO_JENIS[m[1]].every((x, i) => bin.charCodeAt(i) === x), 'Isi berkas bukan gambar yang sah', 400);
+    const kode = acak(12);
+    await db.batch([
+      db.prepare('INSERT INTO foto_produk (produk_id, kode, tipe, data, ukuran, ubah) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(produk_id) DO UPDATE SET kode = ?2, tipe = ?3, data = ?4, ukuran = ?5, ubah = ?6').bind(p.id, kode, m[1], m[2], bin.length, Date.now()),
+      db.prepare('UPDATE produk SET foto = ? WHERE id = ?').bind(kode, p.id),
+    ]);
+    return { foto: kode };
   },
   // terbuka tanpa login
   async register(db, u, d) {
@@ -407,7 +432,7 @@ async function api(req, env) {
 
 // alamat foto memakai kode acak (tidak bisa ditebak) dan tidak pernah berubah isinya, jadi aman di-cache lama
 async function kirimFoto(db, kode) {
-  const r = await one(db, 'SELECT tipe, data FROM foto_profil WHERE kode = ?', kode);
+  const r = await one(db, 'SELECT tipe, data FROM foto_profil WHERE kode = ?', kode) || await one(db, 'SELECT tipe, data FROM foto_produk WHERE kode = ?', kode);
   if (!r) return new Response('Tidak ditemukan', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   return new Response(Uint8Array.from(atob(r.data), c => c.charCodeAt(0)), { headers: {
     'Content-Type': r.tipe, 'Cache-Control': 'public, max-age=31536000, immutable',

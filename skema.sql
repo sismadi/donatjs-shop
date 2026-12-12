@@ -54,7 +54,18 @@ CREATE TABLE IF NOT EXISTS produk (
   "stok" INTEGER NOT NULL DEFAULT 0 CHECK ("stok" >= 0),
   "status" TEXT NOT NULL DEFAULT '',
   "deskripsi" TEXT NOT NULL DEFAULT '',
-  "keterangan" TEXT NOT NULL DEFAULT ''
+  "keterangan" TEXT NOT NULL DEFAULT '',
+  "foto" TEXT NOT NULL DEFAULT ''
+);
+
+-- gambar produk: isi gambar (base64) dipisah dari produk; produk.foto berisi kode untuk /api/foto/<kode>
+CREATE TABLE IF NOT EXISTS foto_produk (
+  produk_id INTEGER PRIMARY KEY,
+  kode TEXT NOT NULL UNIQUE,
+  tipe TEXT NOT NULL,
+  data TEXT NOT NULL,
+  ukuran INTEGER NOT NULL,
+  ubah INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS pesanan (

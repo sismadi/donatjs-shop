@@ -59,11 +59,15 @@ curl -X POST https://shop.donat.id/api/setup -H 'Content-Type: application/json'
 ```
 Untuk produksi, ubah dulu email admin di `skema.sql` (atau buat admin lewat SQL) sebelum memanggil `/api/setup`.
 
-## Etalase publik (`public/shop.js`)
+## Etalase publik (`public/shop.js`, SPA)
 | Alamat | Akses | Isi |
 |---|---|---|
-| `?toko/lihat/<slug>` | Tamu | Katalog produk toko terpilih, tombol Tambah ke keranjang |
+| `?toko/lihat/<slug>` | Tamu | Katalog produk toko terpilih (kartu dengan gambar), tombol Tambah ke keranjang |
 | `?toko/katalog/1` | Tamu | Daftar toko aktif |
-| `?keranjang/lihat/1` | Tamu | Keranjang (disimpan di localStorage); login baru diminta saat Checkout, lalu kembali ke keranjang |
+| `?keranjang/lihat/1` | Tamu | Katalog dengan drawer keranjang terbuka |
 
-Checkout memanggil `shopApi.checkout`; harga, stok, dan total dihitung ulang di server. Tombol ubah status dan form Buka Toko belum ada. Pembayaran masih manual (penjual menandai Dibayar).
+Keranjang adalah drawer kiri (localStorage). Login baru diminta saat Checkout. Perpindahan halaman memakai `history.pushState` dan `navigate()` kit, tanpa reload.
+
+**Gambar produk**: kolom `produk.foto` + tabel `foto_produk` (maks. 100 KB, JPEG/PNG/WebP), aksi server `foto_produk` (owner toko/admin), dilayani di `/api/foto/<kode>`. Owner mengunggah lewat tombol "Unggah gambar" di kartu produk pada halaman tokonya (memakai `ui.pilihFoto` kit). Database lama: jalankan `migrasi-foto-produk.sql` sekali sebelum deploy.
+
+Belum ada: tombol ubah status, form Buka Toko. Pembayaran masih manual (penjual menandai Dibayar).

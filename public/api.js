@@ -88,6 +88,7 @@ var dataset = {};
             kasirJual: function(tokoId, items, bayar, nama) { return lalu({ mod: 'kasir_jual', data: { toko_id: tokoId, items: items, bayar: bayar, nama: nama || '' } }); },
             tambahStaf: function(tokoId, email, peran) { return lalu({ mod: 'tambah_staf', data: { toko_id: tokoId, email: email, peran: peran } }); },
             hapusStaf: function(id) { return lalu({ mod: 'hapus_staf', data: { id: id } }); },
+            fotoProduk: function(id, gambar) { return lalu({ mod: 'foto_produk', data: { id: id, gambar: gambar } }); },
             tokoPublik: function(slug) { return post({ mod: 'toko_publik', data: { slug: slug } }); },
             sandi: function(id, password, lama) { return post({ mod: 'password', id: id, data: { password: password, lama: lama || '' } }); }
         };
