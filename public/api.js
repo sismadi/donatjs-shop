@@ -85,6 +85,9 @@ var dataset = {};
             checkout: function(items, alamat) { return lalu({ mod: 'checkout', data: { items: items, alamat: alamat } }); },
             status: function(id, status, resi) { return lalu({ mod: 'status', data: { id: id, status: status, resi: resi || '' } }); },
             bukaToko: function(data) { return lalu({ mod: 'buka_toko', data: data }); },
+            kasirJual: function(tokoId, items, bayar, nama) { return lalu({ mod: 'kasir_jual', data: { toko_id: tokoId, items: items, bayar: bayar, nama: nama || '' } }); },
+            tambahStaf: function(tokoId, email, peran) { return lalu({ mod: 'tambah_staf', data: { toko_id: tokoId, email: email, peran: peran } }); },
+            hapusStaf: function(id) { return lalu({ mod: 'hapus_staf', data: { id: id } }); },
             tokoPublik: function(slug) { return post({ mod: 'toko_publik', data: { slug: slug } }); },
             sandi: function(id, password, lama) { return post({ mod: 'password', id: id, data: { password: password, lama: lama || '' } }); }
         };

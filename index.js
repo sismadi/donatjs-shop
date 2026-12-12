@@ -85,6 +85,14 @@ function lingkup(u, tb) {
   if (u.peran === 'penjual') {
     if (tb === 'toko') return ["(pengguna_id = ? OR status = 'Aktif')", [u.id]];
     if (tb === 'produk') return [`(${MILIKTOKO} OR (${AKTIF.produk}))`, [u.id]];
+    if (tb === 'staf') return [MILIKTOKO, [u.id]];
+  }
+  if (u.peran === 'kasir' || u.peran === 'kurir') {                           // staf: hanya toko tempat ditugaskan
+    const STAF = "toko_id IN (SELECT toko_id FROM staf WHERE pengguna_id = ? AND status = 'Aktif')";
+    if (tb === 'staf') return ['pengguna_id = ?', [u.id]];
+    if (tb === 'toko') return ["(id IN (SELECT toko_id FROM staf WHERE pengguna_id = ? AND status = 'Aktif') OR status = 'Aktif')", [u.id]];
+    if (tb === 'produk') return [`(${STAF} OR (${AKTIF.produk}))`, [u.id]];
+    if (tb === 'pesanan') return u.peran === 'kurir' ? [`(${STAF} AND status IN ('Dikirim', 'Selesai'))`, [u.id]] : [`(pengguna_id = ? OR ${STAF})`, [u.id, u.id]];
   }
   if (AKTIF[tb]) return [AKTIF[tb], []];
   if (tb === 'pesanan') return u.peran === 'penjual' ? [`(pengguna_id = ? OR ${MILIKTOKO})`, [u.id, u.id]] : ['pengguna_id = ?', [u.id]];
@@ -187,8 +195,8 @@ async function tulis(db, u, tb, mod, id, data) {
 
   if (mod === 'delete') {
     await run(db, `DELETE FROM ${tb} WHERE id = ?`, lama.id);
-    if (tb === 'toko') await run(db, 'DELETE FROM produk WHERE toko_id = ?', lama.id);
-    if (tb === 'pengguna') { for (const t of ['akun', 'sesi', 'foto_profil']) await run(db, `DELETE FROM ${t} WHERE pengguna_id = ?`, lama.id); }
+    if (tb === 'toko') for (const t of ['produk', 'staf']) await run(db, `DELETE FROM ${t} WHERE toko_id = ?`, lama.id);
+    if (tb === 'pengguna') { for (const t of ['akun', 'sesi', 'foto_profil', 'staf']) await run(db, `DELETE FROM ${t} WHERE pengguna_id = ?`, lama.id); }
     return { id: lama.id };
   }
   if ((tb === 'pengguna' || tb === 'toko') && (mod === 'create' || 'slug' in o)) o.slug = await slugUnik(db, tb, o.slug || o.nama || lama?.nama, lama?.id);
@@ -202,10 +210,50 @@ async function tulis(db, u, tb, mod, id, data) {
 
 /* ---------- alur toko (dihitung di server; harga dan stok dari database, bukan dari klien) ---------- */
 const RESERVED = new Set(['admin', 'api', 'auth', 'toko', 'shop', 'katalog', 'keranjang', 'beranda', 'dashboard', 'profil', 'pesan', 'pesanan']);
+// kasir = baris toko untuk penjualan di tempat (langsung Selesai), null untuk pesanan online
+async function buatPesanan(db, u, d, kasir) {
+  const items = Array.isArray(d.items) ? d.items : [], alamat = String(d.alamat || '').trim();
+  wajib(items.length >= 1 && items.length <= 100, 'Keranjang kosong', 400);
+  wajib(kasir || (alamat.length >= 10 && alamat.length <= 500), 'Alamat pengiriman wajib diisi', 400);
+  const qty = new Map();
+  for (const it of items) {
+    const pid = Number(it.produk_id), q = Number(it.qty);
+    wajib(Number.isInteger(pid) && Number.isInteger(q) && q > 0 && q <= 9999, 'Item tidak sah', 400);
+    qty.set(pid, (qty.get(pid) || 0) + q);
+  }
+  const ids = [...qty.keys()];
+  const prod = await all(db, `SELECT p.id, p.nama, p.harga, p.stok, p.toko_id, t.pengguna_id AS pemilik FROM produk p JOIN toko t ON t.id = p.toko_id WHERE p.status = 'Aktif' AND t.status = 'Aktif' AND p.id IN (${ids.map(() => '?').join(',')})`, ...ids);
+  wajib(prod.length === ids.length, 'Ada produk yang tidak tersedia', 400);
+  wajib(!kasir || prod.every(p => p.toko_id === kasir.id), 'Produk bukan milik toko ini', 400);
+  const perToko = {};
+  for (const p of prod) {
+    wajib(kasir || p.pemilik !== u.id, 'Tidak bisa membeli dari toko sendiri', 400);
+    wajib(p.stok >= qty.get(p.id), `Stok ${p.nama} tidak cukup`, 409);
+    (perToko[p.toko_id] ||= []).push(p);
+  }
+  const now = wib(), stmt = [], nomor = [], bayar = Number(d.bayar);
+  let total = 0, kembali = 0;
+  for (const [tid, ps] of Object.entries(perToko)) {
+    total = ps.reduce((a, p) => a + p.harga * qty.get(p.id), 0);
+    if (kasir) { wajib(Number.isFinite(bayar) && bayar >= total, 'Uang bayar kurang', 400); kembali = bayar - total; }
+    const no = (kasir ? 'POS-' : 'ORD-') + now.slice(2, 10).replace(/-/g, '') + '-' + acak(3).toUpperCase();
+    nomor.push(no);
+    stmt.push(db.prepare('INSERT INTO pesanan (nomor, nama, pengguna_id, toko_id, tgl, jam, total, alamat, status, kanal, keterangan) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(no, kasir ? (String(d.nama || '').trim().slice(0, 100) || 'Pelanggan umum') : u.nama, u.id, Number(tid), now.slice(0, 10), now.slice(11, 16), total, alamat,
+        kasir ? 'Selesai' : 'Baru', kasir ? 'Kasir' : 'Online', kasir ? `Tunai ${bayar}, kembali ${kembali}` : ''));
+    for (const p of ps) {
+      const q = qty.get(p.id);
+      stmt.push(db.prepare('INSERT INTO pesanan_item (pesanan_id, produk_id, nama, harga, qty, subtotal) VALUES ((SELECT id FROM pesanan WHERE nomor = ?), ?, ?, ?, ?, ?)').bind(no, p.id, p.nama, p.harga, q, p.harga * q));
+      stmt.push(db.prepare('UPDATE produk SET stok = stok - ? WHERE id = ?').bind(q, p.id));   // CHECK (stok >= 0) membatalkan seluruh batch bila kalah balapan
+    }
+  }
+  await db.batch(stmt);                                                       // satu transaksi database: semua berhasil atau tidak sama sekali
+  return kasir ? { nomor, total, kembali } : { nomor };
+}
 const ALUR = { Baru: ['Dibayar', 'Batal'], Dibayar: ['Dikirim', 'Batal'], Dikirim: ['Selesai'] };
 const AKSI = {
   async buka_toko(db, u, d) {                                                 // pembeli menjadi penjual dengan membuka toko (maks. 5 per akun)
-    wajib(u && u.peran !== 'admin', 'Tidak berhak', u ? 403 : 401);
+    wajib(u && ['pembeli', 'penjual'].includes(u.peran), 'Tidak berhak', u ? 403 : 401);
     const nama = String(d.nama || '').trim();
     wajib(nama.length >= 3 && nama.length <= 60, 'Nama toko 3 sampai 60 karakter', 400);
     wajib((await one(db, 'SELECT COUNT(*) n FROM toko WHERE pengguna_id = ?', u.id)).n < 5, 'Maksimum 5 toko per akun', 409);
@@ -216,45 +264,44 @@ const AKSI = {
   },
   async checkout(db, u, d) {                                                  // satu keranjang bisa lintas toko: satu pesanan per toko
     wajib(u, 'Silakan masuk', 401);
-    const items = Array.isArray(d.items) ? d.items : [], alamat = String(d.alamat || '').trim();
-    wajib(items.length >= 1 && items.length <= 100, 'Keranjang kosong', 400);
-    wajib(alamat.length >= 10 && alamat.length <= 500, 'Alamat pengiriman wajib diisi', 400);
-    const qty = new Map();
-    for (const it of items) {
-      const pid = Number(it.produk_id), q = Number(it.qty);
-      wajib(Number.isInteger(pid) && Number.isInteger(q) && q > 0 && q <= 9999, 'Item tidak sah', 400);
-      qty.set(pid, (qty.get(pid) || 0) + q);
-    }
-    const ids = [...qty.keys()];
-    const prod = await all(db, `SELECT p.id, p.nama, p.harga, p.stok, p.toko_id, t.pengguna_id AS pemilik FROM produk p JOIN toko t ON t.id = p.toko_id WHERE p.status = 'Aktif' AND t.status = 'Aktif' AND p.id IN (${ids.map(() => '?').join(',')})`, ...ids);
-    wajib(prod.length === ids.length, 'Ada produk yang tidak tersedia', 400);
-    const perToko = {};
-    for (const p of prod) {
-      wajib(p.pemilik !== u.id, 'Tidak bisa membeli dari toko sendiri', 400);
-      wajib(p.stok >= qty.get(p.id), `Stok ${p.nama} tidak cukup`, 409);
-      (perToko[p.toko_id] ||= []).push(p);
-    }
-    const now = wib(), stmt = [], nomor = [];
-    for (const [tid, ps] of Object.entries(perToko)) {
-      const no = 'ORD-' + now.slice(2, 10).replace(/-/g, '') + '-' + acak(3).toUpperCase();
-      nomor.push(no);
-      stmt.push(db.prepare("INSERT INTO pesanan (nomor, nama, pengguna_id, toko_id, tgl, jam, total, alamat, status) VALUES (?,?,?,?,?,?,?,?, 'Baru')")
-        .bind(no, u.nama, u.id, Number(tid), now.slice(0, 10), now.slice(11, 16), ps.reduce((a, p) => a + p.harga * qty.get(p.id), 0), alamat));
-      for (const p of ps) {
-        const q = qty.get(p.id);
-        stmt.push(db.prepare('INSERT INTO pesanan_item (pesanan_id, produk_id, nama, harga, qty, subtotal) VALUES ((SELECT id FROM pesanan WHERE nomor = ?), ?, ?, ?, ?, ?)').bind(no, p.id, p.nama, p.harga, q, p.harga * q));
-        stmt.push(db.prepare('UPDATE produk SET stok = stok - ? WHERE id = ?').bind(q, p.id));   // CHECK (stok >= 0) membatalkan seluruh batch bila kalah balapan
-      }
-    }
-    await db.batch(stmt);                                                     // satu transaksi database: semua berhasil atau tidak sama sekali
-    return { nomor };
+    return buatPesanan(db, u, d, null);
+  },
+  async kasir_jual(db, u, d) {                                                // penjualan di tempat oleh kasir toko (atau owner/admin)
+    wajib(u, 'Silakan masuk', 401);
+    const t = await one(db, "SELECT * FROM toko WHERE id = ? AND status = 'Aktif'", Number(d.toko_id));
+    wajib(t, 'Toko tidak ditemukan', 404);
+    wajib(u.peran === 'admin' || t.pengguna_id === u.id || (u.peran === 'kasir' && await one(db, "SELECT 1 FROM staf WHERE toko_id = ? AND pengguna_id = ? AND status = 'Aktif'", t.id, u.id)), 'Bukan kasir toko ini');
+    return buatPesanan(db, u, d, t);
+  },
+  async tambah_staf(db, u, d) {                                               // owner menugaskan akun yang sudah terdaftar sebagai kasir atau kurir
+    wajib(u && ['penjual', 'admin'].includes(u.peran), 'Tidak berhak', u ? 403 : 401);
+    const t = await one(db, 'SELECT id, pengguna_id FROM toko WHERE id = ?', Number(d.toko_id));
+    wajib(t && (u.peran === 'admin' || t.pengguna_id === u.id), 'Bukan toko Anda');
+    const peran = String(d.peran || 'kasir');
+    wajib(['kasir', 'kurir'].includes(peran), 'Peran staf tidak sah', 400);
+    const p = await one(db, "SELECT id, nama, peran FROM pengguna WHERE lower(email) = ? AND status != 'Nonaktif'", String(d.email || '').trim().toLowerCase());
+    wajib(p, 'Email belum terdaftar. Minta calon staf mendaftar dulu.', 404);
+    wajib(p.peran === 'pembeli' || p.peran === peran, 'Akun ini tidak bisa dijadikan staf dengan peran tersebut', 400);
+    wajib(!await one(db, 'SELECT 1 FROM staf WHERE toko_id = ? AND pengguna_id = ?', t.id, p.id), 'Sudah menjadi staf toko ini', 409);
+    await sisip(db, 'staf', { toko_id: t.id, pengguna_id: p.id, nama: p.nama, peran, status: 'Aktif' });
+    await run(db, 'UPDATE pengguna SET peran = ? WHERE id = ?', peran, p.id);
+    return {};
+  },
+  async hapus_staf(db, u, d) {
+    wajib(u && ['penjual', 'admin'].includes(u.peran), 'Tidak berhak', u ? 403 : 401);
+    const r = await one(db, 'SELECT s.id, s.pengguna_id, t.pengguna_id AS pemilik FROM staf s JOIN toko t ON t.id = s.toko_id WHERE s.id = ?', Number(d.id));
+    wajib(r && (u.peran === 'admin' || r.pemilik === u.id), 'Tidak berhak');
+    await run(db, 'DELETE FROM staf WHERE id = ?', r.id);
+    if (!await one(db, 'SELECT 1 FROM staf WHERE pengguna_id = ?', r.pengguna_id)) await run(db, "UPDATE pengguna SET peran = 'pembeli' WHERE id = ? AND peran IN ('kasir', 'kurir')", r.pengguna_id);
+    return {};
   },
   async status(db, u, d) {                                                    // penjual: Dibayar, Dikirim (+resi), Selesai, Batal; pembeli: Batal selama Baru
     wajib(u, 'Silakan masuk', 401);
     const p = await one(db, 'SELECT p.*, t.pengguna_id AS pemilik FROM pesanan p JOIN toko t ON t.id = p.toko_id WHERE p.id = ?', Number(d.id));
     wajib(p, 'Pesanan tidak ditemukan', 404);
     const baru = String(d.status || '');
-    wajib(p.pemilik === u.id || u.peran === 'admin' || (p.pengguna_id === u.id && baru === 'Batal' && p.status === 'Baru'), 'Tidak berhak');
+    const st = p.pemilik === u.id || u.peran === 'admin' ? 'penuh' : (await one(db, "SELECT peran FROM staf WHERE toko_id = ? AND pengguna_id = ? AND status = 'Aktif'", p.toko_id, u.id))?.peran;
+    wajib(st === 'penuh' || st === 'kasir' || (st === 'kurir' && baru === 'Selesai') || (p.pengguna_id === u.id && baru === 'Batal' && p.status === 'Baru'), 'Tidak berhak');
     wajib((ALUR[p.status] || []).includes(baru), 'Perubahan status tidak sah', 400);
     const stmt = [db.prepare('UPDATE pesanan SET status = ?, resi = ? WHERE id = ?').bind(baru, baru === 'Dikirim' ? String(d.resi || '').slice(0, 60) : p.resi, p.id)];
     if (baru === 'Batal') for (const i of await all(db, 'SELECT produk_id, qty FROM pesanan_item WHERE pesanan_id = ?', p.id)) stmt.push(db.prepare('UPDATE produk SET stok = stok + ? WHERE id = ?').bind(i.qty, i.produk_id));

@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS pesanan (
   "alamat" TEXT NOT NULL DEFAULT '',
   "status" TEXT NOT NULL DEFAULT '',
   "resi" TEXT NOT NULL DEFAULT '',
+  "kanal" TEXT NOT NULL DEFAULT 'Online',
   "keterangan" TEXT NOT NULL DEFAULT ''
 );
 
@@ -115,7 +116,7 @@ CREATE TABLE IF NOT EXISTS _kolom (tb TEXT NOT NULL, urut INTEGER NOT NULL, kolo
 INSERT OR REPLACE INTO _kolom VALUES ('pengguna', 0, 'id', 'hidden', '', '0', 0);
 INSERT OR REPLACE INTO _kolom VALUES ('pengguna', 1, 'nama', 'text', '', '1', 0);
 INSERT OR REPLACE INTO _kolom VALUES ('pengguna', 2, 'email', 'text', '', '0', 0);
-INSERT OR REPLACE INTO _kolom VALUES ('pengguna', 3, 'peran', 'option', 'pembeli,penjual,admin', '0', 0);
+INSERT OR REPLACE INTO _kolom VALUES ('pengguna', 3, 'peran', 'option', 'pembeli,penjual,kasir,kurir,admin', '0', 0);
 INSERT OR REPLACE INTO _kolom VALUES ('pengguna', 4, 'slug', 'text', '', '0', 0);
 INSERT OR REPLACE INTO _kolom VALUES ('pengguna', 5, 'bio', 'textarea', '', '0', 0);
 INSERT OR REPLACE INTO _kolom VALUES ('pengguna', 6, 'profil', 'option', 'Privat,Publik', '0', 0);
@@ -177,10 +178,21 @@ INSERT OR REPLACE INTO _kolom VALUES ('pesanan_item', 4, 'harga', 'rp', '', '0',
 INSERT OR REPLACE INTO _kolom VALUES ('pesanan_item', 5, 'qty', 'number', '', '0', 0);
 INSERT OR REPLACE INTO _kolom VALUES ('pesanan_item', 6, 'subtotal', 'rp', '', '0', 0);
 
--- data contoh (boleh dihapus)
-INSERT OR IGNORE INTO pengguna ("id", "nama", "email", "peran", "slug", "bio", "profil", "status", "keterangan") VALUES (1, 'Admin Utama', 'admin@contoh.id', 'admin', 'admin-utama', 'Pengelola Donat Shop.', 'Privat', 'Aktif', '');
-INSERT OR IGNORE INTO pengguna ("id", "nama", "email", "peran", "slug", "bio", "profil", "status", "keterangan") VALUES (2, 'Rina Wijaya', 'penjual@contoh.id', 'penjual', 'rina-wijaya', 'Penjual buku.', 'Publik', 'Aktif', '');
-INSERT OR IGNORE INTO pengguna ("id", "nama", "email", "peran", "slug", "bio", "profil", "status", "keterangan") VALUES (3, 'Budi Santoso', 'pembeli@contoh.id', 'pembeli', 'budi-santoso', 'Pembeli.', 'Privat', 'Aktif', '');
-INSERT OR IGNORE INTO toko ("id", "pengguna_id", "nama", "slug", "deskripsi", "kota", "status") VALUES (1, 2, 'Toko Buku', 'toko-buku', 'Buku pemrograman dan desain.', 'Bandung', 'Aktif');
-INSERT OR IGNORE INTO produk ("id", "toko_id", "nama", "harga", "stok", "status", "deskripsi") VALUES (1, 1, 'Belajar HTML', 85000, 20, 'Aktif', 'Buku HTML untuk pemula.');
-INSERT OR IGNORE INTO produk ("id", "toko_id", "nama", "harga", "stok", "status", "deskripsi") VALUES (2, 1, 'Belajar CSS', 90000, 15, 'Aktif', 'Buku CSS untuk pemula.');
+-- staf toko: kasir dan kurir yang ditugaskan owner (dikelola lewat aksi tambah_staf / hapus_staf)
+CREATE TABLE IF NOT EXISTS staf (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  "toko_id" NUMERIC NOT NULL DEFAULT 0,
+  "pengguna_id" NUMERIC NOT NULL DEFAULT 0,
+  "nama" TEXT NOT NULL DEFAULT '',
+  "peran" TEXT NOT NULL DEFAULT 'kasir',
+  "status" TEXT NOT NULL DEFAULT 'Aktif'
+);
+CREATE UNIQUE INDEX IF NOT EXISTS u_staf ON staf(toko_id, pengguna_id);
+CREATE INDEX IF NOT EXISTS i_staf_pengguna ON staf(pengguna_id);
+INSERT OR REPLACE INTO _kolom VALUES ('pesanan', 12, 'kanal', 'option', 'Online,Kasir', '0', 0);
+INSERT OR REPLACE INTO _kolom VALUES ('staf', 0, 'id', 'hidden', '', '0', 0);
+INSERT OR REPLACE INTO _kolom VALUES ('staf', 1, 'toko_id', 'ref', 'toko', '0', 0);
+INSERT OR REPLACE INTO _kolom VALUES ('staf', 2, 'pengguna_id', 'ref', 'pengguna', '0', 0);
+INSERT OR REPLACE INTO _kolom VALUES ('staf', 3, 'nama', 'text', '', '1', 1);
+INSERT OR REPLACE INTO _kolom VALUES ('staf', 4, 'peran', 'option', 'kasir,kurir', '0', 0);
+INSERT OR REPLACE INTO _kolom VALUES ('staf', 5, 'status', 'option', 'Aktif,Nonaktif', '0', 0);

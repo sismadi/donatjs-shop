@@ -2,31 +2,62 @@
 
 Dibangun dari template `donatjs-learn` (Worker + D1 + kit DonatJS). Mesin inti sama: login, sesi, CRUD berbasis `_kolom`, hak akses di server, foto, pesan.
 
-**Peran**: `admin`, `penjual` (punya 1 sampai 5 toko), `pembeli`. Pembeli menjadi penjual dengan aksi `buka_toko`.
+## Peran
+| Peran | Siapa | Hak |
+|---|---|---|
+| `admin` | Pengelola platform | Semua tabel dan aksi |
+| `penjual` | **Owner toko** (1 sampai 5 toko) | Toko, produk, staf, pesanan tokonya; penjualan kasir; ubah status |
+| `kasir` | Staf toko | Lihat produk dan pesanan tokonya; `kasir_jual` (penjualan di tempat, langsung Selesai); ubah status. Tidak bisa ubah harga/produk |
+| `kurir` | Staf toko | Hanya pesanan Dikirim/Selesai tokonya; hanya bisa menandai Selesai |
+| `pembeli` | Pelanggan | Katalog, checkout, pesanan sendiri; bisa `buka_toko` (peran naik jadi penjual) |
 
-**Tabel**: `pengguna`, `toko`, `produk`, `pesanan`, `pesanan_item`, `pesan` (+ `akun`, `sesi`, `foto_profil`, `_kolom`).
+Kasir dan kurir ditugaskan owner lewat aksi `tambah_staf` (email harus sudah terdaftar). Satu akun staf hanya punya satu peran. `hapus_staf` mengembalikan akun ke `pembeli` bila tidak lagi bertugas di toko mana pun.
 
-**Profil publik toko**: `https://shop.donat.id/?toko/lihat/<slug>` (data lewat aksi `toko_publik`). Profil publik pengguna tetap `?auth/publik/<slug>`. Slug toko dan pengguna terpisah tabel dan rute; kata terlarang ada di `RESERVED` (index.js).
+**Tabel**: `pengguna`, `toko`, `produk`, `pesanan` (kolom `kanal`: Online/Kasir), `pesanan_item`, `staf`, `pesan` (+ `akun`, `sesi`, `foto_profil`, `_kolom`).
+
+**Profil publik toko**: `https://shop.donat.id/?toko/lihat/<slug>` (aksi `toko_publik`). Profil publik pengguna tetap `?auth/publik/<slug>`.
+
+## Akun demo
+`skema.sql` hanya berisi skema. Data demo ada di **`demo-akun.sql`** (sandi semua akun: `Demo12345`):
+
+| Peran | Email |
+|---|---|
+| Admin | `admin@demo.donat.id` |
+| Owner toko | `owner@demo.donat.id` (punya Toko Buku dan Kedai Kopi) |
+| Kasir toko | `kasir@demo.donat.id` (staf Toko Buku) |
+| Kurir toko | `kurir@demo.donat.id` (staf Toko Buku) |
+| Buyer | `buyer@demo.donat.id` |
+
+```bash
+npx wrangler d1 execute shop --remote --file=skema.sql -c worker.toml
+npx wrangler d1 execute shop --remote --file=demo-akun.sql -c worker.toml
+```
+Jika database `shop` sudah dibuat dari `skema.sql` versi lama (tanpa tabel `staf`), jalankan dulu `migrasi-staf.sql` (sekali saja) lalu deploy ulang Worker, baru `demo-akun.sql`.
+
+**Hanya untuk staging/demo.** Sandinya publik; untuk produksi jangan jalankan `demo-akun.sql`, pakai `/api/setup` untuk admin sendiri.
 
 ## Aksi server
 | `mod` | Siapa | Fungsi |
 |---|---|---|
 | `buka_toko` | pembeli/penjual | Buat toko, peran naik jadi penjual |
 | `checkout` | login | Keranjang lintas toko menjadi satu pesanan per toko; harga dan stok dari DB; stok berkurang atomik (`CHECK stok >= 0`) |
-| `status` | penjual/admin (pembeli: Batal saat Baru) | Alur Baru, Dibayar, Dikirim (+resi), Selesai; Batal mengembalikan stok |
+| `kasir_jual` | kasir toko, owner, admin | Penjualan di tempat: total dari DB, cek uang bayar, status langsung Selesai, stok berkurang |
+| `tambah_staf` / `hapus_staf` | owner, admin | Tugaskan atau cabut kasir/kurir |
+| `status` | owner/admin/kasir (kurir: hanya Selesai; pembeli: Batal saat Baru) | Alur Baru, Dibayar, Dikirim (+resi), Selesai; Batal mengembalikan stok |
 | `toko_publik` | siapa saja | Toko aktif beserta produknya |
 
-Tulis langsung ke `pesanan` dan `pesanan_item` hanya untuk admin; penjual hanya boleh menulis `toko` dan `produk` miliknya.
+Tulis langsung ke `pesanan`, `pesanan_item`, dan `staf` hanya untuk admin; owner hanya boleh menulis `toko` dan `produk` miliknya.
 
 ## Deploy
 ```bash
 npx wrangler d1 execute shop --remote --file=skema.sql -c worker.toml
 npx wrangler secret put SETUP_KEY -c worker.toml
 npx wrangler deploy -c worker.toml
+# produksi (tanpa demo): setel sandi admin sendiri
 curl -X POST https://shop.donat.id/api/setup -H 'Content-Type: application/json' -H 'x-setup-key: <SETUP_KEY>' \
   -d '{"email":"admin@contoh.id","password":"SandiKuat123"}'
 ```
-Lalu hapus data contoh dan ganti email admin.
+Untuk produksi, ubah dulu email admin di `skema.sql` (atau buat admin lewat SQL) sebelum memanggil `/api/setup`.
 
 ## Belum ada (butuh `public/shop.js`)
 Etalase tamu (katalog, halaman `?toko/lihat/<slug>`), keranjang, checkout, tombol ubah status, form Buka Toko. Fungsi `window.shopApi` di `api.js` sudah siap dipanggil. Halaman *Sandi Akun* milik `lms.js` tidak ikut; admin menyetel sandi lewat `shopApi.sandi` atau `mod: password`.

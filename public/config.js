@@ -16,9 +16,11 @@ var appAkses = {
   "bebas": ["beranda/beranda"],
   "aturan": {
     "admin": {"menu": "*"},
-    "penjual": {"menu": ["beranda", "dashboard", "profil", "m_toko-m_toko", "m_produk-m_produk", "m_pesanan-m_pesanan", "pesan"],
+    "penjual": {"menu": ["beranda", "dashboard", "profil", "m_toko-m_toko", "m_produk-m_produk", "m_pesanan-m_pesanan", "m_staf-m_staf", "pesan"],
       "milik": {"toko": "pengguna_id", "produk": "toko_id.pengguna_id"},
       "lihat": {"pesanan": "toko_id.pengguna_id"}},
+    "kasir": {"menu": ["beranda", "dashboard", "profil", "m_produk-m_produk", "m_pesanan-m_pesanan", "pesan"]},
+    "kurir": {"menu": ["beranda", "dashboard", "profil", "m_pesanan-m_pesanan", "pesan"]},
     "pembeli": {"menu": ["beranda", "dashboard", "profil", "m_pesanan-m_pesanan", "pesan"],
       "lihat": {"pesanan": "pengguna_id"}}
   },
@@ -44,7 +46,8 @@ var appModul = {
   "m_pengguna": {"tb": "pengguna", "judul": "Pengguna", "sub": "Akun dan peran", "cols": ["nama", "email", "peran", "status"]},
   "m_toko": {"tb": "toko", "judul": "Toko", "sub": "Nama toko = profil publik (?toko/lihat/slug)", "cols": ["nama", "slug", "pengguna_id", "kota", "#n_produk", "status"]},
   "m_produk": {"tb": "produk", "judul": "Produk", "sub": "Harga dan stok", "cols": ["toko_id", "nama", "harga", "stok", "status"]},
-  "m_pesanan": {"tb": "pesanan", "judul": "Pesanan", "sub": "Status diubah lewat aksi (Dibayar, Dikirim, Selesai, Batal)", "cols": ["nomor", "tgl", "pengguna_id", "toko_id", "total", "status"], "alur": ["Baru", "Dibayar", "Dikirim", "Selesai", "Batal"]}
+  "m_staf": {"tb": "staf", "judul": "Staf Toko", "sub": "Kasir dan kurir (tambah lewat aksi tambah_staf)", "cols": ["toko_id", "pengguna_id", "peran", "status"]},
+  "m_pesanan": {"tb": "pesanan", "judul": "Pesanan", "sub": "Status diubah lewat aksi (Dibayar, Dikirim, Selesai, Batal)", "cols": ["nomor", "tgl", "pengguna_id", "toko_id", "total", "kanal", "status"], "alur": ["Baru", "Dibayar", "Dikirim", "Selesai", "Batal"]}
 };
 
 var appHitung = {
@@ -76,6 +79,10 @@ var appBeranda = {
     "pembeli": {"slides": [{"kelas": "v1", "art": "edu", "judul": "Pesanan Anda", "teks": "Pantau status pesanan dari semua toko.", "tombol": [["Pesanan", "m_pesanan-m_pesanan"]]}],
       "kpi": [{"nama": "Pesanan", "icon": "struk", "tb": "pesanan"}, {"nama": "Menunggu", "icon": "process", "tb": "pesanan", "saring": {"status": "Baru"}}, {"nama": "Selesai", "icon": "check", "tb": "pesanan", "saring": {"status": "Selesai"}}],
       "bar": {"judul": "Pesanan per Toko", "tb": "pesanan", "per": "toko_id", "jumlah": "total", "bagi": 1, "satuan": "rupiah"}},
+    "kasir": {"slides": [{"kelas": "v2", "art": "edu", "judul": "Kasir toko", "teks": "Catat penjualan di tempat dan proses pesanan.", "tombol": [["Pesanan", "m_pesanan-m_pesanan"]]}],
+      "kpi": [{"nama": "Pesanan Baru", "icon": "process", "tb": "pesanan", "saring": {"status": "Baru"}}, {"nama": "Dikirim", "icon": "struk", "tb": "pesanan", "saring": {"status": "Dikirim"}}, {"nama": "Selesai", "icon": "check", "tb": "pesanan", "saring": {"status": "Selesai"}}]},
+    "kurir": {"slides": [{"kelas": "v1", "art": "edu", "judul": "Pengiriman", "teks": "Antar pesanan dan tandai selesai.", "tombol": [["Pesanan", "m_pesanan-m_pesanan"]]}],
+      "kpi": [{"nama": "Sedang Dikirim", "icon": "process", "tb": "pesanan", "saring": {"status": "Dikirim"}}, {"nama": "Selesai", "icon": "check", "tb": "pesanan", "saring": {"status": "Selesai"}}]},
     "penjual": {"slides": [{"kelas": "v2", "art": "edu", "judul": "Ruang penjual", "teks": "Kelola toko, produk, dan pesanan masuk.", "tombol": [["Produk", "m_produk-m_produk"], ["Pesanan", "m_pesanan-m_pesanan"]]}],
       "kpi": [{"nama": "Toko Saya", "icon": "buku", "tb": "toko"}, {"nama": "Produk", "icon": "database", "tb": "produk"}, {"nama": "Pesanan Baru", "icon": "process", "tb": "pesanan", "saring": {"status": "Baru"}}, {"nama": "Selesai", "icon": "check", "tb": "pesanan", "saring": {"status": "Selesai"}}]},
     "admin": {"slides": [{"kelas": "v0", "art": "laporan", "judul": "Pusat kendali Donat Shop", "teks": "Kelola pengguna, toko, produk, dan pesanan.", "tombol": [["Dashboard", "dashboard"], ["Pengguna", "m_pengguna-m_pengguna"]]}],
@@ -85,7 +92,7 @@ var appBeranda = {
 
 var menuData = {
   "rute": {"beranda": "beranda/beranda/1", "dashboard": "beranda/dashboard/1", "profil": "beranda/profil/1",
-    "m_pengguna-m_pengguna": "m_pengguna/m_pengguna/1", "m_toko-m_toko": "m_toko/m_toko/1", "m_produk-m_produk": "m_produk/m_produk/1", "m_pesanan-m_pesanan": "m_pesanan/m_pesanan/1",
+    "m_pengguna-m_pengguna": "m_pengguna/m_pengguna/1", "m_toko-m_toko": "m_toko/m_toko/1", "m_produk-m_produk": "m_produk/m_produk/1", "m_pesanan-m_pesanan": "m_pesanan/m_pesanan/1", "m_staf-m_staf": "m_staf/m_staf/1",
     "pesan": "pesan/kotak/masuk", "lap-bulanan": "lap/bulanan/semua", "lap-rekap": "lap/rekap/semua"},
   "nav": [
     {"id":1,"parent_id":0,"slot":1,"nama":"Beranda","singkat":"Beranda","deskripsi":"","ikon":"house","url":"beranda"},
@@ -93,6 +100,7 @@ var menuData = {
     {"id":4,"parent_id":0,"slot":3,"nama":"Toko","singkat":"Toko","deskripsi":"","ikon":"buku","url":""},
     {"id":41,"parent_id":4,"nama":"Toko Saya","singkat":"Toko","deskripsi":"","ikon":"","url":"m_toko-m_toko"},
     {"id":42,"parent_id":4,"nama":"Produk","singkat":"Produk","deskripsi":"","ikon":"","url":"m_produk-m_produk"},
+    {"id":44,"parent_id":4,"nama":"Staf Toko","singkat":"Staf","deskripsi":"","ikon":"","url":"m_staf-m_staf"},
     {"id":43,"parent_id":4,"nama":"Pesanan","singkat":"Pesanan","deskripsi":"","ikon":"","url":"m_pesanan-m_pesanan"},
     {"id":5,"parent_id":0,"slot":4,"nama":"Kelola","singkat":"Kelola","deskripsi":"","ikon":"database","url":""},
     {"id":51,"parent_id":5,"nama":"Pengguna","singkat":"Pengguna","deskripsi":"","ikon":"","url":"m_pengguna-m_pengguna"},
