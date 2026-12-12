@@ -315,7 +315,9 @@ const AKSI = {
   async toko_publik(db, u, d) {
     const t = await one(db, "SELECT id, nama, slug, deskripsi, kota, pengguna_id FROM toko WHERE slug = ? AND status = 'Aktif'", String(d.slug || ''));
     wajib(t, 'Toko tidak tersedia', 404);
-    return { data: t, produk: await all(db, "SELECT id, nama, harga, stok, deskripsi, foto FROM produk WHERE toko_id = ? AND status = 'Aktif' ORDER BY id", t.id) };
+    // SELECT * (bukan daftar kolom): tetap jalan di database lama yang belum punya kolom produk.foto (migrasi-foto-produk.sql)
+    const ps = await all(db, "SELECT * FROM produk WHERE toko_id = ? AND status = 'Aktif' ORDER BY id", t.id);
+    return { data: t, produk: ps.map(p => ({ id: p.id, nama: p.nama, harga: p.harga, stok: p.stok, deskripsi: p.deskripsi, foto: p.foto || '' })) };
   },
   async foto_produk(db, u, d) {                                               // gambar produk: owner toko atau admin; kosong = hapus
     wajib(u, 'Silakan masuk', 401);

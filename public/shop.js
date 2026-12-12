@@ -3,7 +3,7 @@
      ?toko/katalog/1        daftar toko aktif
      ?toko/lihat/<slug>     katalog produk satu toko (kartu dengan gambar)
      ?keranjang/lihat/1     katalog + drawer keranjang terbuka
-   Keranjang = drawer kiri, disimpan di localStorage; login baru diminta saat Checkout.
+   Keranjang = drawer kanan, disimpan di localStorage; login baru diminta saat Checkout.
    Rute didaftarkan sebagai modul kit (window.toko, window.keranjang dengan controller), jadi
    router kit (script.js url()) memanggilnya langsung; perpindahan memakai navigate() milik kit.
    Dimuat setelah api.js (butuh window.shopApi), sebelum script.js. */
@@ -56,7 +56,7 @@
         '#sh-fab{position:fixed;right:16px;bottom:16px;z-index:50;box-shadow:0 4px 14px rgba(0,0,0,.25)}' +
         '#sh-tirai{position:fixed;inset:0;background:rgba(15,23,42,.45);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s;z-index:101}' +
         '#sh-tirai.buka{opacity:1;visibility:visible}' +
-        '#sh-drawer{position:fixed;top:0;bottom:0;left:0;width:min(400px,92vw);background:#fff;z-index:102;transform:translateX(-102%);transition:transform .25s ease;display:flex;flex-direction:column;box-shadow:4px 0 20px rgba(0,0,0,.2)}' +
+        '#sh-drawer{position:fixed;top:0;bottom:0;right:0;width:min(400px,92vw);background:#fff;z-index:102;transform:translateX(102%);transition:transform .25s ease;display:flex;flex-direction:column;box-shadow:-4px 0 20px rgba(0,0,0,.2)}' +
         '#sh-drawer.buka{transform:none}' +
         '.shd-kepala{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #eceef1}.shd-kepala h2{margin:0;font-size:1.1rem}' +
         '.shd-isi{flex:1;overflow:auto;padding:8px 16px}.shd-kaki{border-top:1px solid #eceef1;padding:12px 16px}' +
@@ -77,7 +77,7 @@
             : '<div class="sh-kosong" aria-hidden="true">' + esc(String(p.nama || '?').charAt(0).toUpperCase()) + '</div>';
     };
 
-    // ---------- drawer keranjang (kiri) ----------
+    // ---------- drawer keranjang (kanan) ----------
     var drawer = {
         el: null, tirai: null, fab: null, pesan: '',
         pasang: function() {
