@@ -59,15 +59,18 @@ curl -X POST https://shop.donat.id/api/setup -H 'Content-Type: application/json'
 ```
 Untuk produksi, ubah dulu email admin di `skema.sql` (atau buat admin lewat SQL) sebelum memanggil `/api/setup`.
 
-## Etalase publik (`public/shop.js`, SPA)
+## Etalase publik (komponen katalog kit + `public/shop.js`)
+Katalog, pencarian, chip filter per toko, kartu produk, dan keranjang di drawer kanan memakai **`katalog.js` bersama kit** (`appKatalog` di `config.js`, contoh: aplikasi kasir). `shop.js` hanya menyesuaikan yang khas toko online; kit tidak diubah.
+
 | Alamat | Akses | Isi |
 |---|---|---|
-| `?toko/lihat/<slug>` | Tamu | Katalog produk toko terpilih (kartu dengan gambar), tombol Tambah ke keranjang |
-| `?toko/katalog/1` | Tamu | Katalog produk semua toko, dikelompokkan per toko, dengan pencarian (juga tampil di bawah beranda) |
+| `?katalog/katalog/1` | Tamu | Katalog produk semua toko; chip per toko; pencarian (menu "Katalog", tombol di beranda tamu) |
+| `?toko/lihat/<slug>` | Tamu | Katalog yang sudah disaring ke satu toko |
+| `?toko/katalog/1` | Tamu | Katalog semua toko |
 | `?keranjang/lihat/1` | Tamu | Katalog dengan drawer keranjang terbuka |
 
-Keranjang adalah drawer kanan (localStorage). Login baru diminta saat Checkout (server menolak checkout tanpa login dan tanpa alamat minimal 10 karakter; setelah login pembeli kembali ke `?keranjang/lihat/1`). Perpindahan halaman memakai `history.pushState` dan `navigate()` kit, tanpa reload.
+Keranjang disimpan di localStorage (bertahan saat login). Tamu boleh menelusuri dan mengisi keranjang; **checkout wajib login** dan alamat pengiriman minimal 10 karakter (diperiksa di server oleh aksi `checkout`; setelah login pembeli kembali ke `?keranjang/lihat/1`). Data katalog diambil dari dataset tamu (toko dan produk berstatus Aktif), jadi tidak ada panggilan khusus.
 
-**Gambar produk**: kolom `produk.foto` + tabel `foto_produk` (maks. 100 KB, JPEG/PNG/WebP), aksi server `foto_produk` (owner toko/admin), dilayani di `/api/foto/<kode>`. Owner mengunggah lewat tombol "Unggah gambar" di kartu produk pada halaman tokonya (memakai `ui.pilihFoto` kit). Database lama: jalankan `migrasi-foto-produk.sql` sekali sebelum deploy.
+**Gambar produk**: kolom `produk.foto` + tabel `foto_produk` (maks. 100 KB, JPEG/PNG/WebP), aksi server `foto_produk` (owner toko/admin), dilayani di `/api/foto/<kode>`. Owner mengunggah lewat tombol "Unggah gambar" pada kartu produk tokonya (`ui.pilihFoto` kit). Database lama: jalankan `migrasi-foto-produk.sql` sekali sebelum deploy.
 
 Belum ada: tombol ubah status, form Buka Toko. Pembayaran masih manual (penjual menandai Dibayar).

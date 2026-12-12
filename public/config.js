@@ -1,5 +1,5 @@
 /* Konfigurasi Donat Shop (data saja). Dibaca kit DonatJS.
-   Peran: admin, penjual, pembeli. Etalase publik (?toko/lihat/<slug>, keranjang) ada di shop.js. */
+   Peran: admin, penjual, pembeli. Katalog dan keranjang = komponen kit (appKatalog); penyesuaian toko online di shop.js. */
 var appInfo = {
   "nama": "Donat Shop",
   "organisasi": "Donat Shop",
@@ -13,18 +13,17 @@ var appInfo = {
 
 var appAkses = {
   "tb": "pengguna", "email": "email", "peran": "peran", "bawaan": "pembeli", "admin": "admin",
-  "bebas": ["beranda/beranda", "toko/lihat", "toko/katalog", "keranjang/lihat"],
+  "bebas": ["beranda/beranda", "katalog/katalog", "toko/lihat", "toko/katalog", "keranjang/lihat"],
   "aturan": {
     "admin": {"menu": "*"},
-    "penjual": {"menu": ["beranda", "dashboard", "profil", "m_toko-m_toko", "m_produk-m_produk", "m_pesanan-m_pesanan", "m_staf-m_staf", "pesan"],
+    "penjual": {"menu": ["beranda", "katalog-katalog", "dashboard", "profil", "m_toko-m_toko", "m_produk-m_produk", "m_pesanan-m_pesanan", "m_staf-m_staf", "pesan"],
       "milik": {"toko": "pengguna_id", "produk": "toko_id.pengguna_id"},
       "lihat": {"pesanan": "toko_id.pengguna_id"}},
-    "kasir": {"menu": ["beranda", "dashboard", "profil", "m_produk-m_produk", "m_pesanan-m_pesanan", "pesan"]},
-    "kurir": {"menu": ["beranda", "dashboard", "profil", "m_pesanan-m_pesanan", "pesan"]},
-    "pembeli": {"menu": ["beranda", "dashboard", "profil", "m_pesanan-m_pesanan", "pesan"],
+    "kasir": {"menu": ["beranda", "katalog-katalog", "dashboard", "profil", "m_produk-m_produk", "m_pesanan-m_pesanan", "pesan"]},
+    "kurir": {"menu": ["beranda", "katalog-katalog", "dashboard", "profil", "m_pesanan-m_pesanan", "pesan"]},
+    "pembeli": {"menu": ["beranda", "katalog-katalog", "dashboard", "profil", "m_pesanan-m_pesanan", "pesan"],
       "lihat": {"pesanan": "pengguna_id"}}
-  },
-  "delegasi": {"tb": "delegasi", "akun": "pengguna_id", "izin": "izin", "sampai": "sampai", "untuk": "penjual", "peta": {}}
+  }
 };
 
 var profilPublik = {
@@ -64,6 +63,12 @@ var appLaporan = {
   "rekap": {"judul": "Pesanan per Toko", "sub": "Jumlah pesanan per toko", "tb": "pesanan", "per": "toko_id", "kolom": [["Jumlah"]], "chip": "status"}
 };
 
+var appKatalog = {
+  "judul": "Katalog Produk", "sub": "Produk dari semua toko. Masuk hanya diperlukan saat checkout.",
+  "tb": "produk", "harga": "harga", "stok": "stok", "chip": "toko_id", "ikon": "cart",
+  "keranjang": {"induk": "pesanan", "item": "pesanan_item", "metode": ["Transfer"], "status": "Baru", "awalan": "ORD-", "nama": "", "cetak": "pesanan"}
+};
+
 var appBeranda = {
   "istilah": "Pesanan", "tunggu": "Baru", "tungguTeks": "menunggu diproses",
   "slides": [],
@@ -74,7 +79,7 @@ var appBeranda = {
   "alur": {"judul": "Dari etalase ke pesanan", "teks": "Pilih produk, checkout, penjual memproses, pesanan sampai.",
     "langkah": [["Pilih", "Telusuri toko dan produk."], ["Checkout", "Satu keranjang bisa lintas toko."], ["Proses", "Penjual konfirmasi dan kirim."], ["Terima", "Pesanan selesai."]]},
   "peran": {
-    "tamu": {"slides": [{"kelas": "v0", "art": "edu", "judul": "Belanja di banyak toko", "teks": "Temukan produk dari berbagai penjual.", "tombol": []}],
+    "tamu": {"slides": [{"kelas": "v0", "art": "edu", "judul": "Belanja di banyak toko", "teks": "Temukan produk dari berbagai penjual.", "tombol": [["Lihat Katalog", "katalog-katalog"]]}],
       "kpi": [{"nama": "Toko Aktif", "icon": "buku", "tb": "toko", "saring": {"status": "Aktif"}}]},
     "pembeli": {"slides": [{"kelas": "v1", "art": "edu", "judul": "Pesanan Anda", "teks": "Pantau status pesanan dari semua toko.", "tombol": [["Pesanan", "m_pesanan-m_pesanan"]]}],
       "kpi": [{"nama": "Pesanan", "icon": "struk", "tb": "pesanan"}, {"nama": "Menunggu", "icon": "process", "tb": "pesanan", "saring": {"status": "Baru"}}, {"nama": "Selesai", "icon": "check", "tb": "pesanan", "saring": {"status": "Selesai"}}],
@@ -92,11 +97,12 @@ var appBeranda = {
 
 var menuData = {
   "rute": {"beranda": "beranda/beranda/1", "dashboard": "beranda/dashboard/1", "profil": "beranda/profil/1",
-    "m_pengguna-m_pengguna": "m_pengguna/m_pengguna/1", "m_toko-m_toko": "m_toko/m_toko/1", "m_produk-m_produk": "m_produk/m_produk/1", "m_pesanan-m_pesanan": "m_pesanan/m_pesanan/1", "m_staf-m_staf": "m_staf/m_staf/1",
+    "m_pengguna-m_pengguna": "m_pengguna/m_pengguna/1", "m_toko-m_toko": "m_toko/m_toko/1", "m_produk-m_produk": "m_produk/m_produk/1", "m_pesanan-m_pesanan": "m_pesanan/m_pesanan/1", "katalog-katalog": "katalog/katalog/1", "m_staf-m_staf": "m_staf/m_staf/1",
     "pesan": "pesan/kotak/masuk", "lap-bulanan": "lap/bulanan/semua", "lap-rekap": "lap/rekap/semua"},
   "nav": [
     {"id":1,"parent_id":0,"slot":1,"nama":"Beranda","singkat":"Beranda","deskripsi":"","ikon":"house","url":"beranda"},
     {"id":2,"parent_id":0,"slot":2,"nama":"Dashboard","singkat":"Dashboard","deskripsi":"Ringkasan","ikon":"menu","url":"dashboard"},
+    {"id":8,"parent_id":0,"slot":3,"nama":"Katalog","singkat":"Katalog","deskripsi":"Produk semua toko","ikon":"cart","url":"katalog-katalog"},
     {"id":4,"parent_id":0,"slot":3,"nama":"Toko","singkat":"Toko","deskripsi":"","ikon":"buku","url":""},
     {"id":41,"parent_id":4,"nama":"Toko Saya","singkat":"Toko","deskripsi":"","ikon":"","url":"m_toko-m_toko"},
     {"id":42,"parent_id":4,"nama":"Produk","singkat":"Produk","deskripsi":"","ikon":"","url":"m_produk-m_produk"},
