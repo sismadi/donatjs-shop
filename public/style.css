@@ -1,0 +1,31 @@
+/* style.css: tema warna aplikasi Donat Shop. Dimuat terakhir di index.html, jadi menimpa tema bawaan kit.
+   Warna utama mengikuti appBeranda.tema.palet (config.js); variabel --pColor dst. tidak perlu ditulis di sini. */
+
+/* Hero (ilustrasi gen.js): gradien latar selalu mengikuti tema, sama dengan sidebar dan .lp-cta (--pColor ke --pDarkColor).
+   Varian gen.js 2 sampai 5 mencampur --pColor dengan putih (pucat); !important menimpa stop-color inline sejak svg muncul,
+   tanpa menunggu aksen.js. Berlaku untuk gradien latar scene (satu linearGradient per svg). */
+.lp-hero-gen svg.gen-svg linearGradient stop:first-child { stop-color: var(--pColor) !important; }
+.lp-hero-gen svg.gen-svg linearGradient stop:last-child { stop-color: var(--pDarkColor) !important; }
+
+/* Sidebar: satu ikon hati berwarna oranye (aksen emas), sendirian di antara pola hati putih.
+   .menu::before (kit) adalah pola hati; ::after dipakai di sini dengan geometri dan arah gerak yang sama
+   (rotate -18deg, naik 12px/detik), jadi ikon oranye ikut mengalir bersama pola. Satu putaran 1200px = 100 detik.
+   Warna dari --aksen-emas (mengikuti palet bila aksen.js aktif), cadangan #f2b544. */
+.menu::after {
+  content: "";
+  position: absolute;
+  inset: -50% 0;
+  background: var(--aksen-emas, #f2b544);
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 1200' width='200' height='1200'><path transform='translate(105 330) scale(2.5)' d='M12 10C7 5 4 14 12 17 20 14 17 5 12 10M12 22A8 8 0 0112 2 8 8 0 0112 22Z'/></svg>") 0 0 / 200px 1200px repeat-y;
+          mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 1200' width='200' height='1200'><path transform='translate(105 330) scale(2.5)' d='M12 10C7 5 4 14 12 17 20 14 17 5 12 10M12 22A8 8 0 0112 2 8 8 0 0112 22Z'/></svg>") 0 0 / 200px 1200px repeat-y;
+  transform: rotate(-18deg);
+  animation: menuIkonOranye 100s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+@keyframes menuIkonOranye {
+  from { -webkit-mask-position: 0 0; mask-position: 0 0; }
+  to   { -webkit-mask-position: 0 -1200px; mask-position: 0 -1200px; }
+}
+@media (prefers-reduced-motion: reduce) { .menu::after { animation: none; } }
+@media screen and (max-width: 450px) { .menu::after { display: none; } } /* bar bawah: tanpa ikon */
