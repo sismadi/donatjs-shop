@@ -18,12 +18,14 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 10C7 5 4 14 12 17 20 14 17 5 12 10M12 22A8 8 0 0112 2 8 8 0 0112 22Z'/%3E%3C/svg%3E">
 
 <!-- Gaya: pustaka dulu, gaya aplikasi terakhir -->
-<link rel="stylesheet" href="https://kit.donat.id/svg/svg.css?v=2026-12-12a">
-<link rel="stylesheet" href="https://kit.donat.id/donat/donat.css?v=2026-12-12a">
-<link rel="stylesheet" href="https://kit.donat.id/donat/tabs.css?v=2026-12-12a">
-<link rel="stylesheet" href="https://kit.donat.id/style.css?v=2026-12-12a">
+<link rel="stylesheet" href="https://kit.donat.id/svg/svg.css?v=2026-12-19b">
+<link rel="stylesheet" href="https://kit.donat.id/donat/donat.css?v=2026-12-19b">
+<link rel="stylesheet" href="https://kit.donat.id/donat/tabs.css?v=2026-12-19b">
+<link rel="stylesheet" href="https://kit.donat.id/style.css?v=2026-12-19c">
+<!-- landing.css setelah style.css: gaya hero, kartu, dan tema yang dipakai beranda (mesin landing bersama) -->
+<link rel="stylesheet" href="https://kit.donat.id/landing.css?v=2026-12-19c">
 <!-- cetak.css sengaja setelah style.css: @page bernama (dok) harus mengikuti @page lanskap laporan di style.css; Chromium mengurutkan menurut urutan muat, bukan nama -->
-<link rel="stylesheet" href="https://kit.donat.id/cetak/cetak.css?v=2026-12-12a">
+<link rel="stylesheet" href="https://kit.donat.id/cetak/cetak.css?v=2026-12-19b">
 </head>
 <body>
 
@@ -50,32 +52,39 @@
 </div>
 
 <!-- Kerangka DonatJS (sumber bersama: https://kit.donat.id/) -->
-<script src="https://kit.donat.id/donat/donat.js?v=2026-12-12a" defer></script>
+<script src="https://kit.donat.id/donat/donat.js?v=2026-12-19b" defer></script>
 <!-- Data aplikasi: config.js = identitas dan menu; api.js = dataset dari D1 (harus setelah config.js, sebelum script.js) -->
-<script src="https://kit.donat.id/dataset.js?v=2026-12-12a" defer></script>
-<script src="config.js?v=2026-12-12j" defer></script>
+<script src="https://kit.donat.id/dataset.js?v=2026-12-19b" defer></script>
+<script src="config.js?v=2026-12-20a" defer></script>
 <script src="api.js?v=2026-12-12l" defer></script>
 <!-- Penyesuaian toko online di atas katalog kit: keranjang tersimpan, checkout server, gambar produk (setelah api.js, sebelum script.js) -->
 <script src="shop.js?v=2026-12-12g" defer></script>
-<script src="https://kit.donat.id/svg/svg.data.js?v=2026-12-12a" defer></script>
+<script src="https://kit.donat.id/svg/svg.data.js?v=2026-12-19b" defer></script>
 <!-- Router dan ikon -->
-<script src="https://kit.donat.id/script.js?v=2026-12-12a" defer></script>
-<script src="https://kit.donat.id/svg/svg.js?v=2026-12-12a" defer></script>
+<script src="https://kit.donat.id/script.js?v=2026-12-19b" defer></script>
+<script src="https://kit.donat.id/svg/svg.js?v=2026-12-19b" defer></script>
 <!-- Komponen bersama (urutan penting: app.js, hitung.js sebelum crud.js) -->
-<script src="https://kit.donat.id/app.js?v=2026-12-12a" defer></script>
-<script src="https://kit.donat.id/hitung.js?v=2026-12-12a" defer></script>
+<script src="https://kit.donat.id/app.js?v=2026-12-19c" defer></script>
+<script src="https://kit.donat.id/hitung.js?v=2026-12-19b" defer></script>
 <!-- Modul halaman -->
-<script src="https://kit.donat.id/crud.js?v=2026-12-12a" defer></script>
-<script src="https://kit.donat.id/cetak/cetak.js?v=2026-12-12a" defer></script>
-<script src="https://kit.donat.id/katalog.js?v=2026-12-12a" defer></script>
-<script src="https://kit.donat.id/laporan.js?v=2026-12-12a" defer></script>
-<script src="https://kit.donat.id/kinerja.js?v=2026-12-12a" defer></script>
-<script src="https://kit.donat.id/pesan.js?v=2026-12-12a" defer></script>
-<script src="https://kit.donat.id/beranda.js?v=2026-12-12a" defer></script>
-<script src="https://kit.donat.id/notif.js?v=2026-12-12a" defer></script>
+<script src="https://kit.donat.id/crud.js?v=2026-12-19b" defer></script>
+<script src="https://kit.donat.id/cetak/cetak.js?v=2026-12-19b" defer></script>
+<script src="https://kit.donat.id/katalog.js?v=2026-12-19b" defer></script>
+<script src="https://kit.donat.id/laporan.js?v=2026-12-19b" defer></script>
+<script src="https://kit.donat.id/kinerja.js?v=2026-12-19b" defer></script>
+<script src="https://kit.donat.id/pesan.js?v=2026-12-19b" defer></script>
+<!-- Ilustrasi hero (appBeranda.hero.gen): setelah config.js dan sebelum landing.js -->
+<script src="https://kit.donat.id/svg/gen.data.js?v=2026-12-20a" defer></script>
+<script src="https://kit.donat.id/svg/gen.js?v=2026-12-20a" defer></script>
+<!-- Mesin landing bersama: sebelum beranda.js -->
+<script src="https://kit.donat.id/landing.js?v=2026-12-19c" defer></script>
+<script src="https://kit.donat.id/beranda.js?v=2026-12-19c" defer></script>
+<script src="https://kit.donat.id/notif.js?v=2026-12-19b" defer></script>
 <!-- Auth -->
-<script src="https://kit.donat.id/auth.js?v=2026-12-12a" defer></script>
+<script src="https://kit.donat.id/auth.js?v=2026-12-19c" defer></script>
 <!-- Menu sidebar -->
-<script src="https://kit.donat.id/menu.js?v=2026-12-12a" defer></script>
+<script src="https://kit.donat.id/menu.js?v=2026-12-19b" defer></script>
+<!-- Aksen warna dan latar gen.js (kit.donat.id/aksen.js, dibaca dari appAksen di config.js); hapus baris ini untuk kembali polos, atau buka dengan ?polos -->
+<script type="module" src="https://kit.donat.id/aksen.js?v=2026-12-20a"></script>
 </body>
 </html>
